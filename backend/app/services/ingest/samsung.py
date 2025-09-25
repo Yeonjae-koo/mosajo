@@ -12,7 +12,7 @@ load_dotenv(dotenv_path=env_path)
 API_KEY = os.getenv("DART_API_KEY")
 
 # --- 설정 (Configuration) ---
-SAMSUNG_CORP_CODE = "00164742,00159023"  # 조회할 회사 고유번호
+SAMSUNG_CORP_CODE = ["00164742,00159023"]  # 조회할 회사 고유번호
 YEAR = "2023"                 # 조회할 사업연도
 REPORT_CODE = "11014"         # 3분기보고서(11014), 사업보고서(11011) 등
 
@@ -22,6 +22,7 @@ INDICATOR_MAP = {
     "M220000": "안정성지표 (Stability)",
     "M230000": "성장성지표 (Growth)",
     "M240000": "활동성지표 (Activity)",
+
 }
 
 def fetch_financial_indicators(
@@ -40,7 +41,8 @@ def fetch_financial_indicators(
         'corp_code': corp_code,
         'bsns_year': bsns_year,
         'reprt_code': reprt_code,
-        'idx_cl_code': idx_cl_code,
+        'idx_cl_code': idx_cl_code, 
+        #indicator_map 호출이없음
     }
 
     try:
@@ -55,14 +57,23 @@ def fetch_financial_indicators(
         print("응답 받은 JSON 데이터를 파싱하는데 실패했습니다.")
         return None
 
-def display_results(data: Dict[str, Any], indicator_name: str):
-    """
-    API로부터 받은 재무 지표 결과를 깔끔하게 출력합니다.
-    """
-    if data.get('status') == '000':
-        if not data.get('list'):
-            # print("조회된 데이터가 없습니다.") # 출력하지 않음
-            return
+def display_results(data: Dict[str, Any], indicator_name: str, corp_code: str):
+    # 상태 체크
+    if data.get("status") != "000":
+        print(f"[{corp_code}] {indicator_name}: 상태 {data.get('status')} - {data.get('message')}")
+        return
+    rows = data.get("list") or []
+    if not rows:
+        return
+    
+    print(f"\n📊 [{corp_code}] {indicator_name} 결과")
+    for item in rows:
+        # 지표명, 당기, 전기, 전전기 값 추출
+        label = item.get("idx_nm") or item.get("se") or "지표명 없음"
+        ths   = item.get("thstrm_amount", "")
+        frm   = item.get("frmtrm_amount", "")
+        lwfr  = item.get("lwfr_amount", "")
+        
         
 
 def save_to_json(data: List[Dict[str, Any]], filename: str):
@@ -81,26 +92,35 @@ def save_to_json(data: List[Dict[str, Any]], filename: str):
 
 if __name__ == "__main__":
     if not API_KEY:
-        print("🛑 에러: .env 파일에서 DART_API_KEY를 찾을 수 없거나 값이 비어있습니다.")
-        print(f"'{env_path}' 경로에 .env 파일이 있는지, 파일 내에 DART_API_KEY가 올바르게 설정되었는지 확인해주세요.")
+        print("🛑 에러: .env에 DART_API_KEY 없음")
+        print(f"경로 확인: {env_path}")
     else:
         print(f"{YEAR}년 재무정보 조회를 시작합니다.\n")
+        all_indicators_data: List[Dict[str, Any]] = []
 
-        all_indicators_data = []
+        for corp in SAMSUNG_CORP_CODE:
+            for code, name in INDICATOR_MAP.items():
+                result = fetch_financial_indicators(
+                    api_key=API_KEY,
+                    corp_code=corp,
+                    bsns_year=YEAR,
+                    reprt_code=REPORT_CODE,
+                    idx_cl_code=code,
+                )
+                if not result:
+                    continue
 
-        for code, name in INDICATOR_MAP.items():
-            result_data = fetch_financial_indicators(
-                api_key=API_KEY, # 이제 이 호출은 정상적으로 동작합니다.
-                corp_code=SAMSUNG_CORP_CODE,
-                bsns_year=YEAR,
-                reprt_code=REPORT_CODE,
-                idx_cl_code=code
-            )
+                display_results(result, name, corp)
 
-            if result_data:
-                if result_data.get('status') == '000' and result_data.get('list'):
-                    all_indicators_data.extend(result_data['list'])
+                if result.get("status") == "000" and result.get("list"):
+                    # 메타 필드 주입(선택)
+                    for row in result["list"]:
+                        row["_corp_code"] = corp
+                        row["_indicator_code"] = code
+                        row["_indicator_name"] = name
+                        row["_bsns_year"] = YEAR
+                        row["_reprt_code"] = REPORT_CODE
+                    all_indicators_data.extend(result["list"])
 
         if all_indicators_data:
-            json_filename = f"financials_{YEAR}.json"
-            save_to_json(all_indicators_data, json_filename)
+            save_to_json(all_indicators_data, f"financials_{YEAR}.json")
