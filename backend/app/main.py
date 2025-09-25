@@ -14,6 +14,7 @@ app = FastAPI(
     #lifespan=lifespan,
 )
 
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.BACKEND_CORS_ORIGINS,
@@ -21,6 +22,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 @app.get("/", include_in_schema=False)
 def root():
     return RedirectResponse(url = "/docs")# 바로 docs로 이동
