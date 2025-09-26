@@ -2,7 +2,9 @@
 
 - ./ai
 - *.py 파일은 ai-1부터 오름차순으로 실행합니다.
-- sample-dart_indicators_wide.csv를 루트 디렉토리에 넣어주세요.
+- sample-dart_indicators_wide.csv를 디렉토리에 넣어주세요.
+- 파일명에 "sample-" 추가하셔야 합니다!
+- 슬랙에서 sample_test_2025Q2_207940.csv를 받아서 넣어주세요.
 
 # Files
 
