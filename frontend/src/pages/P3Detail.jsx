@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState} from 'react'
 import './P3Detail.css'
 import logo from '../assets/logo.png'
+import { api } from '../api/mosajo'
 
 function getRecommendation(score) {
   if (score >= 70) return { label: '비중 확대 추천', emoji: '👍' }
@@ -25,7 +26,65 @@ const DEMO_NEWS = [
 ]
 
 export default function P3Detail({ stock, onBack }) {
-  const target = stock || { name: '삼성전자', code: '005930', score: 77, finance: 89, tone: 'neutral', theme: '반도체', themeRank: 1 }
+  //기존 폴백대상(초기값)
+  const fallback = {name: '삼성전자', code: '005930', score: 77, finance: 89, tone: 'neutral', theme: '반도체', themeRank: 1 }
+  const [target, setTarget] = useState(stock || fallback)
+  const [loading, setLoading] = useState(false)
+  
+  //백엔드에서 상세 가져오기: stock_id 있으면 바로, 없으면 검색→상세
+  useEffect(() => {
+    let cancelled =false
+    const ctrl = new AbortController()
+
+    async function resolveAndFetchDetail(){
+      try {
+        setLoading(true)
+
+        // 1) stock_id가 이미 있으면 우선 사용
+        let stockId = stock?.stock_id ?? stock?.id
+        // 2) 없으면 code -> search로 id 조회 (code 없으면 name으로)
+        if(!stockId) {
+          const q = stock?.code || stock?.name
+          if(q) {
+            const res = await api.search(q, 1, 0, { signal: ctrl.signal})
+            const first = res?.items?.[0]
+            stockId = first?.stock_id
+          }
+        }
+        if (!stockId) return
+
+         // 3) 상세 조회
+        const detail = await api.stockDetail(stockId, { signal: ctrl.signal })
+        if (cancelled) return
+
+        const base = detail?.stock ?? {}
+        const latest = detail?.latest_score ?? {}
+        const themes = detail?.themes ?? []
+
+        // 4) 화면에서 쓰는 형태로 정규화
+        const normalized = {
+          name: base.stock_name || stock?.name || fallback.name,
+          code: String(base.stock_code || stock?.code || fallback.code).padStart(6, '0'),
+          score: Number(latest.score_total ?? stock?.score ?? fallback.score),
+          finance: Number(latest.score_finance ?? stock?.finance ?? 80),
+          tone: 'neutral', // 백엔드에 tone 없음 → 폴백
+          theme: themes?.[0]?.theme_name || stock?.theme || '테마',
+          themeRank: stock?.themeRank ?? 1,
+          news: DEMO_NEWS, // 백엔드 연동 전까지 데모 유지
+        }
+
+        setTarget(normalized)
+      } catch(_e) {
+        //폴백 유지
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    resolveAndFetchDetail()
+    return () => { cancelled = true; ctrl.abort() }
+  }, [stock])
+
   const rec = useMemo(() => getRecommendation(target.score), [target.score])
 
   return (
