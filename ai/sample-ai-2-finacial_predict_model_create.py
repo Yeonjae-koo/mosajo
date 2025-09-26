@@ -166,7 +166,7 @@ def train_xgboost_model(X_train, y_train, X_test, y_test, feature_columns):
     for feature in important_features:
         if feature in feature_columns:
             idx = feature_columns.index(feature)
-            print(f"{feature:20s} - MAE: {mae[idx]:8.3f}, MSE: {mse[idx]:10.3f}, R2: {r2[idx]:6.3f}")
+            print(f"{feature:20s} - MAE: {mae[idx]:8.3f}, MSE: {mse[idx]:10.3f}, R2: {r2:6.3f}")
 
     # 전체 평균 성능
     print(f"\n전체 평균 성능:")
