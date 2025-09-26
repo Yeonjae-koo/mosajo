@@ -1,5 +1,28 @@
-# Mosajo
-주요 페이지는 아래와 같이 구성되어 있습니다.
+# 📂 Mosajo 프로젝트 구조
+- 주요 페이지는 아래와 같이 구성되어 있습니다.
+
+frontend/
+ ├── index.html                  # 앱 진입 HTML
+ ├── package.json                # 프로젝트 의존성 및 스크립트
+ ├── vite.config.js              # Vite 설정 파일
+ ├── tailwind.config.js          # TailwindCSS 설정
+ ├── postcss.config.js           # PostCSS 설정
+ ├── eslint.config.js            # ESLint 설정
+ ├── public/                     # 정적 파일
+ │    └── vite.svg
+ └── src/                        # 소스 코드
+      ├── App.jsx                # 앱 라우팅 및 전역 레이아웃
+      ├── main.jsx               # React 엔트리 포인트
+      ├── App.css, index.css     # 전역 스타일
+      ├── assets/                # 이미지/리소스
+      │    ├── logo.png
+      │    └── react.svg
+      └── pages/                 # 주요 페이지 컴포넌트
+           ├── Splash.jsx        # 스플래시 화면
+           ├── P1List.jsx        # 종목 리스트 페이지
+           ├── P2Search.jsx      # 종목 검색 페이지
+           ├── P3Detail.jsx      # 종목 상세 페이지
+           ├── Splash.css, P1List.css, P2Search.css, P3Detail.css  # 각 페이지 스타일
 
 
 ## 1. Splash.jsx
