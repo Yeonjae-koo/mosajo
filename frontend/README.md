@@ -1,16 +1,54 @@
-# React + Vite
+# Mosajo
+주요 페이지는 아래와 같이 구성되어 있습니다.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-Currently, two official plugins are available:
+## 1. Splash.jsx
+- 앱 최초 실행 시 표시되는 **스플래시 화면**.
+- 로고, 서비스명(MOSAJO), 설명 텍스트, 로딩 스피너 표시.
+- 1.2초 후 `onFinish` 콜백을 호출하여 다음 화면으로 이동:contentReference[oaicite:0]{index=0}.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+---
 
-## React Compiler
+## 2. P1List.jsx
+- **메인 리스트 페이지**.
+- 상단 탭: 종합 + 5개 테마(반도체, AI, 로봇, 바이오, 전기차).
+- 각 테마별 종목 데이터를 정렬하여 표시, 종합 탭은 상위 10개 종목 랭킹으로 통합.
+- 종목 항목: 순위, 종목명, 코드, 테마, 점수 + 이모지(👍👌👎).
+- 점수는 `colorByScore` 로 색상 지정 (초록/노랑/빨강).
+- 상단 우측 검색 아이콘 → P2Search로 이동:contentReference[oaicite:1]{index=1}.
 
-The React Compiler is not enabled on this template. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## 3. P2Search.jsx
+- **검색 페이지**.
+- 종목명/코드 입력 시 실시간 자동완성 제공.
+- 키보드 방향키(위/아래) 및 Enter 선택 지원.
+- 최근 검색어 저장 (localStorage), 최대 10개 유지.
+- 최근 검색어 삭제 및 전체 삭제 가능.
+- 검색 결과 없을 시 “검색 결과가 없습니다” 안내 문구 표시:contentReference[oaicite:2]{index=2}.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+---
+
+## 4. P3Detail.jsx
+- **상세 페이지 (종목별 분석)**.
+- 상단: 뒤로가기 버튼 + 로고 Mosajo.
+- **종목 타이틀 블록**: 종목명, 코드, 테마/순위 표시.
+- **점수 카드 (summary-card)**  
+  - 재무점수 / 뉴스온도 / 종합점수 3개 지표 표시.  
+  - 점수 색상은 `colorByScore` 로 동적 반영 (초록/노랑/빨강).  
+  - 종합점수 옆에는 추천 이모지 표시 (👍, 👌, 👎).  
+- **주식 설명 카드 (summary-card-slim)**  
+  - 단기 부담 요인, 긍정 요인/중장기 기대를 리스트로 표시.  
+- **관련 뉴스 카드 (summary-card-slim)**  
+  - 최신 뉴스 제목 목록 표시.  
+  - 제목은 회색 텍스트, 오른쪽 📰 아이콘은 외부 기사 링크로 연결:contentReference[oaicite:3]{index=3}.
+
+---
+
+## 📌 전체 흐름
+1. **Splash → P1List**  
+   - 앱 시작 시 Splash 화면 노출 후 메인 리스트 페이지 진입.
+2. **P1List → P2Search**  
+   - 상단 검색 아이콘으로 검색 페이지 이동.
+3. **P1List/P2Search → P3Detail**  
+   - 종목을 선택하면 상세 페이지에서 점수, 설명, 뉴스 확인 가능.

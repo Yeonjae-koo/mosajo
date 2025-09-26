@@ -1,36 +1,34 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import React, { useState } from 'react'
+import Splash from './pages/Splash.jsx'
+import P1List from './pages/P1List.jsx'
+import P2Search from './pages/P2Search.jsx'
+import P3Detail from './pages/P3Detail.jsx'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [route, setRoute] = useState('splash')
+  const [selected, setSelected] = useState(null)
+
+  const goto = (r) => () => setRoute(r)
+
+  if (route === 'splash') return <Splash onFinish={() => setRoute('p1')} />
+
+  if (route === 'p2') {
+    return (
+      <P2Search
+        onCancel={goto('p1')}
+        onSelect={(stk) => { setSelected(stk); setRoute('p3') }}
+      />
+    )
+  }
+
+  if (route === 'p3') {
+    return <P3Detail stock={selected} onBack={goto('p1')} />
+  }
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-
-    </>
+    <P1List
+      onOpenSearch={goto('p2')}
+      onSelectStock={(stk) => { setSelected(stk); setRoute('p3') }}
+    />
   )
 }
-
-export default App
