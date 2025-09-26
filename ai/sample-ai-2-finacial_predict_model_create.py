@@ -220,7 +220,7 @@ def main():
     print("=" * 50)
 
     # 데이터 로드
-    data_path = '/Users/baejaemyeong/Desktop/coding/mosajo/merged-sample-dart_indicators_wide.csv'
+    data_path = 'merged-sample-dart_indicators_wide.csv'
     df, feature_columns = load_and_prepare_data(data_path)
 
     # 시계열 쌍 생성
@@ -241,7 +241,7 @@ def main():
     )
 
     # 모델 저장
-    output_path = '/Users/baejaemyeong/Desktop/coding/mosajo/sample-financial_predict_model.pkl'
+    output_path = 'sample-financial_predict_model.pkl'
     save_model(model, scaler_X, scaler_y, feature_columns, output_path)
 
     print("\n모델 생성이 완료되었습니다!")
