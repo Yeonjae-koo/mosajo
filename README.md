@@ -1,4 +1,8 @@
 # Mosajo
+## Backend 실행 방법
+cd backend
+pip install uvicorn
+uvicorn app.main:app --reload
 
 ## Frontend 실행 방법
 
