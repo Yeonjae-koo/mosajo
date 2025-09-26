@@ -9,11 +9,11 @@ def list_themes():
     return{
         "themes": [
             {"theme_code": "ALL", "theme_name": "종합"},
-            {"theme_code": "AI", "theme_name": "AI"},
             {"theme_code": "SEMI", "theme_name": "반도체"},
+            {"theme_code": "AI", "theme_name": "AI"},
+            {"theme_code": "ROBOT", "theme_name": "로봇"},
             {"theme_code": "BIO", "theme_name": "바이오"},
-            {"theme_code": "ENERGY", "theme_name": "에너지"},
-            {"theme_code": "AERO", "theme_name": "항공&우주"},
+            {"theme_code": "ENERGY", "theme_name": "전기차"},
         ]
     }
 
