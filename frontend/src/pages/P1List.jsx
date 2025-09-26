@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import './P1List.css'
 import logo from '../assets/logo.png'
+import { api } from '../api/mosajo'
 
 // ✅ 탭: 종합 + 5개 테마
 const TABS = ['종합', '반도체', 'AI', '로봇', '바이오', '전기차']
@@ -44,6 +45,15 @@ const THEME_DATA = {
   ],
 }
 
+
+// ✅ 백엔드 theme_code 매핑(한글 → code)
+const NAME_TO_CODE = {
+  '반도체': 'SEMI',
+  'AI': 'AI',
+  '로봇': 'ROBOT',
+  '바이오': 'BIO',
+  '전기차': 'ENERGY',
+}
 /** ✅ 종합 = 모든 테마 합쳐 점수 내림차순 → TOP 10
  *  원래 테마명(theme) 보존 + rank 부여
  */
@@ -92,11 +102,40 @@ export default function P1List({
 
   useEffect(() => {
     setLoading(true)
+// 1) 기존 동작 그대로: 하드코딩 폴백 먼저 반영(즉시 렌더)
     const t = setTimeout(() => {
       setItems(getList(active).map(it => ({ ...it, emoji: emojiByScore(it.score) })))
       setLoading(false)
     }, 150)
-    return () => clearTimeout(t)
+
+// 2) 백엔드 결과가 오면 대체 (실패/빈 배열이면 폴백 유지)
+let cancelled = false
+;(async () => {
+  try{
+    const code = active === '종합' ? 'ALL' : (NAME_TO_CODE[active] ?? active)
+    const res = await api.rankings(code, 10)// /api/themes/{code}/rankings?limit=10
+    const raw = res?.items ?? []
+    if (!raw.length || cancelled) return
+    
+    const normalized = raw.map((it, i) => {
+      const name = it.stock_name ?? it.name ?? ''
+      const code = String(it.stock_code ?? it.code ?? '').padStart(6, '0')
+      const score = Number(it.score_total ?? it.score ?? it.score_finance ?? 0)
+      return {
+        name, code, score,
+        theme: active,     // 화면 표시용: 현재 탭명
+        rank: i + 1,
+        emoji: emojiByScore(score),
+      }
+    })
+    if (!cancelled) setItems(normalized)
+  } catch (e){
+}
+}) ()
+    return () => {
+      clearTimeout(t)
+      cancelled = true
+    }
   }, [active])
 
   return (

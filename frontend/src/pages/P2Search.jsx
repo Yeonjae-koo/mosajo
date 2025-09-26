@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import './P2Search.css'
 import logo from '../assets/logo.png'
+import { api } from '../api/mosajo'
 
 const DATA = [
   // 반도체
@@ -56,6 +57,10 @@ export default function P2Search({ onCancel, onSelect }) {
   const [idx, setIdx] = useState(-1)
   const [isComposing, setIsComposing] = useState(false) // 한글 IME 조합 중 여부
   const [recents, setRecents] = useState([])
+
+  //결과 로딩 상태 (백엔드)
+  const [results, setResults] = useState([])
+  const [loading, setLoading] = useState(false)
   const listRef = useRef(null)
 
   // 최근 검색어 로드
@@ -84,14 +89,45 @@ export default function P2Search({ onCancel, onSelect }) {
     localStorage.setItem(RECENT_KEY, JSON.stringify([]))
   }
 
-  const results = useMemo(() => {
+  const localFiltered = useMemo(() => {
     if (!q) return []
     return DATA.filter(it => it.name.includes(q) || it.code.includes(q)).slice(0, 10)
   }, [q])
-
-  useEffect(() => {
+// 검색어가 바뀔 때: ① 즉시 폴백 표시 → ② 디바운스 후 서버 검색으로 대체
+  useEffect(() => { //폴백 먼저 적용
+    setResults(localFiltered)
     setIdx(results.length ? 0 : -1)
-  }, [q, results.length])
+    if (!q) {
+        setLoading(false)
+        return
+      }
+    const ctrl = new AbortController()
+    setLoading(true)
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.search(q, 10, 0, { signal: ctrl.signal })
+        const raw = res?.items ?? []// 백엔드 → 표준 형태로 매핑
+        const normalized = raw.map((it) => ({
+          name: it.stock ?? it.name ?? '',
+          code: String(it.stock_code ?? it.code ?? '').padStart(6, '0'),
+        }))
+        // 결과가 있으면 대체, 없으면 폴백 유지
+        if (normalized.length) {
+          setResults(normalized.slice(0, 10))
+          setIdx(normalized.length ? 0 : -1)
+        }
+      } catch (e){
+        // 네트워크 에러면 폴백 유지
+      } finally {
+        setLoading(false)
+      }
+    }, 200)
+    return () => {
+      clearTimeout(t)
+      ctrl.abort()
+    }
+  }, [q, localFiltered])
+
 
   const doSelect = (it) => {
     // 최근 검색어에 name (code) 형태로 저장
