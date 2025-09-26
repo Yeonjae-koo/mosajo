@@ -15,3 +15,4 @@ def get_connection():
         cursorclass=pymysql.cursors.DictCursor,
         autocommit=True
     )
+
