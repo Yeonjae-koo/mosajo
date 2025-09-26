@@ -1,6 +1,8 @@
-./ai
+# Rules
 
-*.py 파일은 ai-1부터 오름차순으로 실행합니다.
+- ./ai
+- *.py 파일은 ai-1부터 오름차순으로 실행합니다.
+- sample-dart_indicators_wide.csv를 루트 디렉토리에 넣어주세요.
 
 # Files
 
