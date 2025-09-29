@@ -32,7 +32,6 @@ ENV/
 *.log
 *.sqlite3
 *.db
-*.csv
 *.parquet
 
 # -------------------------
