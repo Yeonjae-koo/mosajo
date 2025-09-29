@@ -9,4 +9,10 @@ export const api = {
     http.get("/api/search", { params: { q, limit, offset } }).then(r => r.data),
   stockDetail: (stockId) =>
     http.get(`/api/stocks/${stockId}/detail`).then(r => r.data),
+  stockBasis: (stockId, limit = 10, config) =>
+  http.get(`/api/stocks/${stockId}/basis`, { params: { limit }, ...(config||{}) }).then(r => r.data),
+  stockNewsLinks: (stockId, limit = 10, config) =>
+    http.get(`/api/stocks/${stockId}/news_link`, { params: { limit }, ...(config||{}) }).then(r => r.data),
+  stockRankInTheme: (stockId, config) =>
+    http.get(`/api/stocks/${stockId}/rank_in_theme`, { ...(config || {}) }).then(r => r.data),
 };

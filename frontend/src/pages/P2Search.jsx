@@ -3,39 +3,6 @@ import './P2Search.css'
 import logo from '../assets/logo.png'
 import { api } from '../api/mosajo'
 
-const DATA = [
-  // 반도체
-  { name: '삼성전자', code: '005930' },
-  { name: 'SK하이닉스', code: '000660' },
-  { name: '한미반도체', code: '042700' },
-  { name: '이수페타시스', code: '007660' },
-  { name: 'DB하이텍', code: '000990' },
-  // AI
-  { name: '이스트소프트', code: '047560' },
-  { name: '솔트룩스', code: '304100' },
-  { name: '마음AI', code: '367340' },
-  { name: '코난테크놀로지', code: '402030' },
-  { name: '폴라리스AI', code: '183190' },
-  // 로봇
-  { name: '두산로보틱스', code: '454910' },
-  { name: '레인보우로보틱스', code: '277810' },
-  { name: '유진로봇', code: '056080' },
-  { name: '티로보틱스', code: '117730' },
-  { name: '휴림로봇', code: '090710' },
-  // 바이오
-  { name: '셀트리온', code: '068270' },
-  { name: '삼성바이오로직스', code: '207940' },
-  { name: '유한양행', code: '000100' },
-  { name: 'SK바이오팜', code: '326030' },
-  { name: '알테오젠', code: '196170' },
-  // 전기차
-  { name: 'LG에너지솔루션', code: '373220' },
-  { name: '삼성SDI', code: '006400' },
-  { name: '에코프로비엠', code: '247540' },
-  { name: '포스코퓨처엠', code: '003670' },
-  { name: 'SK이노베이션', code: '096770' },
-]
-
 // 특수문자 이스케이프
 const escapeReg = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -58,9 +25,10 @@ export default function P2Search({ onCancel, onSelect }) {
   const [isComposing, setIsComposing] = useState(false) // 한글 IME 조합 중 여부
   const [recents, setRecents] = useState([])
 
-  //결과 로딩 상태 (백엔드)
-  const [results, setResults] = useState([])
+  // 결과/상태 (백엔드)
+  const [results, setResults] = useState([]) // [{stock_id, name, code}]
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const listRef = useRef(null)
 
   // 최근 검색어 로드
@@ -89,50 +57,53 @@ export default function P2Search({ onCancel, onSelect }) {
     localStorage.setItem(RECENT_KEY, JSON.stringify([]))
   }
 
-  const localFiltered = useMemo(() => {
-    if (!q) return []
-    return DATA.filter(it => it.name.includes(q) || it.code.includes(q)).slice(0, 10)
-  }, [q])
-// 검색어가 바뀔 때: ① 즉시 폴백 표시 → ② 디바운스 후 서버 검색으로 대체
-  useEffect(() => { //폴백 먼저 적용
-    setResults(localFiltered)
-    setIdx(results.length ? 0 : -1)
+  // 🔎 디바운스 검색 (하드코딩 폴백 제거, API만 사용)
+  useEffect(() => {
+    let cancelled = false
+    setError('')
+
+    // 입력이 비면 초기화
     if (!q) {
-        setLoading(false)
-        return
-      }
-    const ctrl = new AbortController()
+      setResults([])
+      setIdx(-1)
+      setLoading(false)
+      return
+    }
+
     setLoading(true)
     const t = setTimeout(async () => {
       try {
-        const res = await api.search(q, 10, 0, { signal: ctrl.signal })
-        const raw = res?.items ?? []// 백엔드 → 표준 형태로 매핑
+        const res = await api.search(q, 10, 0) // GET /api/search?q=...&limit=10&offset=0
+        const raw = res?.items ?? []
         const normalized = raw.map((it) => ({
-          name: it.stock ?? it.name ?? '',
+          stock_id: it.stock_id ?? it.id,
+          name: it.stock_name ?? it.name ?? '',
           code: String(it.stock_code ?? it.code ?? '').padStart(6, '0'),
         }))
-        // 결과가 있으면 대체, 없으면 폴백 유지
-        if (normalized.length) {
-          setResults(normalized.slice(0, 10))
+        if (!cancelled) {
+          setResults(normalized)
           setIdx(normalized.length ? 0 : -1)
         }
-      } catch (e){
-        // 네트워크 에러면 폴백 유지
+      } catch (e) {
+        console.error('search failed', e)
+        if (!cancelled) {
+          setError('검색 중 오류가 발생했습니다.')
+          setResults([])
+          setIdx(-1)
+        }
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }, 200)
-    return () => {
-      clearTimeout(t)
-      ctrl.abort()
-    }
-  }, [q, localFiltered])
 
+    return () => { clearTimeout(t); cancelled = true }
+  }, [q])
 
   const doSelect = (it) => {
-    // 최근 검색어에 name (code) 형태로 저장
+    // 최근 검색어에 "이름 (코드)" 형태 저장
     saveRecent(`${it.name} (${it.code})`)
-    onSelect?.(it)
+    // 부모에 stock_id 전달 (상세 페이지 이동에 사용)
+    onSelect?.(it.stock_id)
   }
 
   const onKeyDown = (e) => {
@@ -157,7 +128,7 @@ export default function P2Search({ onCancel, onSelect }) {
 
   // 최근 검색어 클릭 시: q를 이름으로 채워서 결과 표시
   const useRecent = (label) => {
-    // "이름 (코드)" 형태면 이름만 추출
+    // "이름 (코드)" → 이름만 추출
     const m = label.match(/^(.*?)(?:\s*\(([^)]+)\))?$/)
     const nextQ = m ? m[1].trim() : label
     setQ(nextQ)
@@ -165,10 +136,9 @@ export default function P2Search({ onCancel, onSelect }) {
 
   return (
     <div className="app-mobile-frame h-[100dvh] bg-white flex flex-col">
-      {/* 헤더(고정):뒤로(<) 버튼 / | /  로고 + Mosajo */}
+      {/* 헤더(고정): 뒤로 + 로고 */}
       <header className="h-14 flex items-center px-4 border-b border-gray-200 bg-white/95">
         <div className="flex items-center gap-2">
-          {/* 뒤로(<) 버튼 */}
           <button
             onClick={onCancel}
             className="p-2 -ml-2 rounded-xl hover:bg-gray-100 active:scale-[0.98] transition"
@@ -176,17 +146,14 @@ export default function P2Search({ onCancel, onSelect }) {
           >
             <span className="text-lg leading-none">{'<'}</span>
           </button>
-
-          {/* 로고 + Mosajo */}
           <img src={logo} alt="Mosajo" className="w-6 h-6" />
           <span className="text-base font-semibold">Mosajo</span>
         </div>
       </header>
 
-
-      {/* 검색바(고정) + 결과/최근(스크롤) */}
+      {/* 검색바 + 결과/최근 */}
       <main className="flex-1 bg-white overflow-y-auto no-scrollbar">
-        {/* 검색바: main 내부 sticky */}
+        {/* 검색바: sticky */}
         <div className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-200">
           <div className="flex items-center bg-gray-100 rounded-2xl px-3 mx-3 my-2">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -220,8 +187,14 @@ export default function P2Search({ onCancel, onSelect }) {
             className="divide-y divide-gray-100"
             role="listbox"
           >
-            {results.map((it, i) => (
-              <li key={it.code} id={`opt-${i}`} role="option" aria-selected={idx === i}>
+            {loading && (
+              <li className="px-4 py-8 text-center text-sm text-gray-500">검색 중…</li>
+            )}
+            {!loading && error && (
+              <li className="px-4 py-8 text-center text-sm text-red-600">{error}</li>
+            )}
+            {!loading && !error && results.map((it, i) => (
+              <li key={`${it.stock_id}-${it.code}`} id={`opt-${i}`} role="option" aria-selected={idx === i}>
                 <button
                   onClick={() => doSelect(it)}
                   onMouseEnter={() => setIdx(i)}
@@ -232,13 +205,13 @@ export default function P2Search({ onCancel, onSelect }) {
                 </button>
               </li>
             ))}
-            {!results.length && (
+            {!loading && !error && results.length === 0 && (
               <li className="px-4 py-8 text-center text-sm text-gray-500">검색 결과가 없습니다</li>
             )}
           </ul>
         )}
 
-        {/* 최근 검색어 리스트 (q 없을 때 노출) */}
+        {/* 최근 검색어 (q 없을 때) */}
         {!q && (
           <section className="px-4 py-4">
             <div className="flex items-center justify-between mb-2">
