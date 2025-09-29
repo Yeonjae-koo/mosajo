@@ -12,6 +12,7 @@ curl_cffi==0.13.0
 dotenv==0.9.9
 fastapi==0.117.1
 frozendict==2.4.6
+gnews==0.4.2
 h11==0.16.0
 idna==3.10
 lxml==6.0.2
@@ -42,6 +43,7 @@ soupsieve==2.8
 SQLAlchemy==2.0.43
 starlette==0.48.0
 tenacity==9.1.2
+transformers==4.56.2
 typing-inspection==0.4.1
 typing_extensions==4.15.0
 tzdata==2025.2
@@ -49,6 +51,7 @@ urllib3==2.5.0
 uvicorn==0.37.0
 websockets==15.0.1
 xgboost==3.0.5
+yfinance==0.2.66
 scikit-learn==1.7.2
 joblib==1.5.2
 scipy==1.16.2
