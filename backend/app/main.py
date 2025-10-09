@@ -9,24 +9,20 @@ app = FastAPI(
     title="mosajo API", version="0.1.0", docs_url="/docs",redoc_url="/redoc",
 )
 # ========== CORS 설정 ==========
-# Origins list에 허용할 도메인 추가(프론트엔드 주소)
-origins = [
+origins = [ # Origins list에 허용할 도메인 추가(프론트엔드 주소)
     "http://127.0.0.1:5173", "http://localhost:5173",
     "http://127.0.0.1:3000",  "http://localhost:3000",
-    "http://127.0.0.1:8080", "http://localhost:8080",
-    "http://192.168.219.201:8000/","http://192.168.219.201:5173",
-]
+    "http://127.0.0.1:8080", "http://localhost:8080",]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins + ["http://192.168.219.165:5173"],#유빈이것 
-    #["http://192.168.219.201:5173"] #내것,
+    allow_origins=origins + ["http://192.168.219.165:5173"],#유빈이것 /["http://192.168.219.183:5173"]내것,
     allow_credentials=True,
     allow_methods=["*"], #모든 HTTP 메서드 허용
     allow_headers=["*"], #모든 HTTP 헤더 허용
 )
-# PyMySQL 커넥션 의존성(자동 close)
-def get_conn():
+
+def get_conn():  # PyMySQL 커넥션 의존성(자동 close)
     conn = get_connection()
     try:
         yield conn
@@ -35,6 +31,7 @@ def get_conn():
             conn.close()
         except Exception:
             pass
+
 #==========기본 엔드포인트(확인용)===========
 @app.get("/", include_in_schema=False)
 def root():
@@ -43,68 +40,69 @@ def root():
 def livness():
     return {"status": "ok"}
 
-#=========== API 엔드포인트 ===============
+# ========== 공통: 최신 점수 서브쿼리 문자열 ==========
+# MySQL 8+ : 윈도우 함수 사용해 최신 점수 1행만 추출 (동시간대면 score_id 큰 것 우선)
+LATEST_SCORE_CTE = """
+WITH latest_score AS (
+    SELECT
+        sc.score_id, sc.stock_id, sc.stock_curr_per, sc.stock_exp_per, sc.stock_score, sc.scored_at,
+        ROW_NUMBER() OVER (PARTITION BY sc.stock_id ORDER BY sc.scored_at DESC, sc.score_id DESC) AS rn
+    FROM score sc
+)
+"""
 
+#=========== API 엔드포인트 ===============
 #) 테마별 랭킹
 @app.get("/api/themes")
-def list_themes():
-    return {
-        "themes": [
-            {"theme_code": "SEMI", "theme_name": "반도체"},
-            {"theme_code": "AI", "theme_name": "AI"},
-            {"theme_code": "ROBOT", "theme_name": "로봇"},
-            {"theme_code": "BIO", "theme_name": "바이오"},
-            {"theme_code": "ENERGY", "theme_name": "전기차"},
-        ]
-    }
+def list_themes(conn = Depends(get_conn)):
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT theme_code, theme_name
+            FROM theme
+            WHERE theme_code IS NOT NULL
+            ORDER BY theme_name ASC
+        """)
+        rows = cur.fetchall()
+    return {"themes": rows}
 
+
+#) 테마 랭킹
 @app.get("/api/themes/{code}/rankings")
 def theme_rankings(
     code: str = Path(..., description="테마 코드 (AI, SEMI, ROBOT, BIO, ENERGY, ALL)"),
     limit: int = Query(10, ge=1, le=50, description="최대 랭킹 개수"),
     conn = Depends(get_conn),
 ):
-    if code.upper() == "ALL":
-        sql = """
-        WITH latest AS (
-            SELECT stock_id, MAX(score_date) AS max_dt
-            FROM score
-            GROUP BY stock_id
-        )
-        SELECT st.stock_id, st.stock_name, st.stock_code,
-               s.score_total, s.score_finance, s.score_news, s.score_date
-        FROM score s
-        JOIN latest l ON l.stock_id = s.stock_id AND l.max_dt = s.score_date
-        JOIN stock st ON st.stock_id = s.stock_id
-        ORDER BY s.score_total DESC, st.stock_name ASC
-        LIMIT %s
-        """
-        with conn.cursor() as cur:
-            cur.execute(sql, (limit,))
-            rows = cur.fetchall()
-        return {"theme": "ALL", "items": rows}
-
-    sql = """
-    WITH latest AS (
-        SELECT stock_id, MAX(score_date) AS max_dt
-        FROM score
-        GROUP BY stock_id
-    )
-    SELECT st.stock_id, st.stock_name, st.stock_code,
-           s.score_total, s.score_finance, s.score_news, s.score_date
-    FROM theme t
-    JOIN theme_stock ts ON ts.theme_id = t.theme_id
-    JOIN stock st ON st.stock_id = ts.stock_id
-    JOIN latest l ON l.stock_id = st.stock_id
-    JOIN score s  ON s.stock_id = st.stock_id AND s.score_date = l.max_dt
-    WHERE t.theme_code = %s
-    ORDER BY s.score_total DESC, st.stock_name ASC
-    LIMIT %s
-    """
     with conn.cursor() as cur:
-        cur.execute(sql, (code.upper(), limit))
+        if code.upper() == "ALL":
+            cur.execute("""
+                SELECT 
+                    st.stock_id, st.stock_name, st.stock_code,
+                    st.stock_score
+                FROM stock st
+                WHERE st.stock_score IS NOT NULL
+                ORDER BY st.stock_score DESC, st.stock_name ASC
+                LIMIT %s
+            """, (limit,))
+            rows = cur.fetchall()
+            return {"theme": "ALL", "items": rows}
+
+        # 특정 테마
+        cur.execute("""
+            SELECT 
+                st.stock_id, st.stock_name, st.stock_code,
+                st.stock_score,
+                t.theme_code, t.theme_name
+            FROM theme t
+            JOIN theme_stock ts ON ts.theme_id = t.theme_id
+            JOIN stock st       ON st.stock_id = ts.stock_id
+            WHERE t.theme_code = %s AND st.stock_score IS NOT NULL
+            ORDER BY st.stock_score DESC, st.stock_name ASC
+            LIMIT %s
+        """, (code.upper(), limit))
         rows = cur.fetchall()
     return {"theme": code.upper(), "items": rows}
+
 
 #) 검색 랭킹
 @app.get("/api/search")
@@ -139,137 +137,104 @@ def search(
 
     return {"query": q, "items": items, "total": total, "limit": limit, "offset": offset}
 
-#) 상세조회 랭킹
+#) 상세조회 점수score 
 @app.get("/api/stocks/{stock_id}/detail")
-def stock_detail(stock_id: int, conn = Depends(get_conn),):
+def stock_detail(stock_id: int, conn = Depends(get_conn)):
     with conn.cursor() as cur:
-        cur.execute("SELECT * FROM stock WHERE stock_id=%s", (stock_id,))
+        cur.execute("""
+            SELECT 
+                st.*,
+                sec.section_name
+            FROM stock st
+            LEFT JOIN section sec ON sec.section_id = st.section_id
+            WHERE st.stock_id = %s
+        """, (stock_id,))
         base = cur.fetchone()
         if not base:
             raise HTTPException(status_code=404, detail="종목을 찾을 수 없습니다!")
 
         cur.execute("""
-            SELECT score_id, score_total, score_finance, score_news, score_date
-            FROM score
-            WHERE stock_id=%s
-            ORDER BY score_date DESC
-            LIMIT 1
-        """, (stock_id,))
-        latest = cur.fetchone()
-
-        cur.execute("""
-            SELECT t.theme_code, t.theme_name
+            SELECT t.theme_id, t.theme_code, t.theme_name
             FROM theme_stock ts
             JOIN theme t ON t.theme_id = ts.theme_id
             WHERE ts.stock_id=%s
         """, (stock_id,))
         themes = cur.fetchall()
 
-    return {"stock": base, "latest_score": latest, "themes": themes}
+    # base 안에 stock_score/stock_curr_per/stock_exp_per 등 포함됨
+    return {"stock": base, "themes": themes}
 
-#) 특정 종목의 "각 테마 내" 랭킹 조회
-@app.get("/api/stocks/{stock_id}/rank_in_theme")
-def stock_rank_in_theme(
+#) 업계(섹션) 내 랭킹 - 동점은 같은 순위
+@app.get("/api/stocks/{stock_id}/rank_in_section")
+def stock_rank_in_section(
     stock_id: int,
-    conn = Depends(get_conn),
-):
-    with conn.cursor() as cur:
-        # 해당 종목의 테마 가져오기
-        cur.execute("""
-            SELECT ts.theme_id
-            FROM theme_stock ts
-            WHERE ts.stock_id = %s
-            LIMIT 1
-        """, (stock_id,))
-        theme = cur.fetchone()
-        if not theme:
-            raise HTTPException(status_code=404, detail="이 종목은 어떤 테마에도 속하지 않습니다.")
-
-        theme_id = theme["theme_id"]
-
-        # 최신 점수 불러오기
-        cur.execute("""
-            SELECT score_total
-            FROM score
-            WHERE stock_id = %s
-            ORDER BY score_date DESC
-            LIMIT 1
-        """, (stock_id,))
-        score = cur.fetchone()
-        if not score:
-            raise HTTPException(status_code=404, detail="해당 종목의 점수가 없습니다.")
-
-        score_total = score["score_total"]
-
-        # 내 점수보다 높은 애들 몇 개인지 카운트 → 등수 계산
-        cur.execute("""
-            SELECT COUNT(*) + 1 AS rank_in_theme
-            FROM (
-                SELECT st.stock_id, s.score_total
-                FROM theme_stock ts
-                JOIN stock st ON st.stock_id = ts.stock_id
-                JOIN score s ON s.stock_id = st.stock_id
-                WHERE ts.theme_id = %s
-                AND s.score_date = (
-                    SELECT MAX(score_date) FROM score WHERE stock_id = st.stock_id
-                )
-            ) ranked
-            WHERE ranked.score_total > %s
-        """, (theme_id, score_total))
-        rank = cur.fetchone()
-
-    return {
-        "stock_id": stock_id,
-        "theme_id": theme_id,
-        "rank_in_theme": rank["rank_in_theme"]
-    }
-
-#) 뉴스 근거 및 링크
-
-@app.get("/api/stocks/{stock_id}/basis")
-def stock_basis(
-    stock_id: int,
-    limit: int = Query(10, ge=1, le=50, description="최대 뉴스 근거 개수"),
-    conn = Depends(get_conn),
-):
-    with conn.cursor() as cur:
-        cur.execute("""
-            SELECT 
-                nb.news_id,
-                nb.score_id,
-                nb.news_reason
-            FROM score s
-            JOIN news_basis nb ON nb.score_id = s.score_id
-            WHERE s.stock_id = %s
-            ORDER BY nb.news_id DESC
-            LIMIT %s
-        """, (stock_id, limit))
-        rows = cur.fetchall()
-
-    return {"stock_id": stock_id, "items": rows}
-
-@app.get("/api/stocks/{stock_id}/news_link")
-def stock_news_links(
-    stock_id: int,
-    limit: int = Query(10, ge=1, le=50, description="최대 뉴스 링크 개수"),
     conn = Depends(get_conn),
 ):
     with conn.cursor() as cur:
         cur.execute("""
             SELECT
-                nl.news_title AS title,
-                nl.news_url   AS url
-            FROM score s
-            JOIN news_basis       nb  ON nb.score_id = s.score_id
-            JOIN news_basis_link  nbl ON nbl.news_id = nb.news_id
-            JOIN news_link        nl  ON nl.news_link_id = nbl.news_link_id
+                s.stock_id,
+                s.stock_name,
+                s.section_id,
+                sec.section_name,
+                DENSE_RANK() OVER (
+                    PARTITION BY s.section_id
+                    ORDER BY s.stock_score DESC
+                ) AS rank_in_section,
+                COUNT(*)     OVER (PARTITION BY s.section_id) AS total_in_section
+            FROM stock s
+            LEFT JOIN section sec ON sec.section_id = s.section_id
             WHERE s.stock_id = %s
-            ORDER BY nbl.created_at DESC
-            LIMIT %s
-        """, (stock_id, limit))
-        rows = cur.fetchall()
+        """, (stock_id,))
+        row = cur.fetchone()
 
-    return {"stock_id": stock_id, "items": rows}
+    return {
+        "stock_id": row["stock_id"],
+        "stock_name": row["stock_name"],
+        "section_id": row["section_id"],
+        "section_name": row["section_name"],
+        "rank_in_section": row["rank_in_section"],   # 동점 동일 순위
+        "total_in_section": row["total_in_section"], # 섹션 내 종목 수
+    }
+
+#) 정규분포도
+@app.get("/api/stocks/{stock_id}/per_stats")
+def stock_per_stats(stock_id: int, conn = Depends(get_conn)):
+    with conn.cursor() as cur:
+        # 종목 + 섹션 정보
+        cur.execute("""
+            SELECT st.stock_id, st.stock_name,
+                   st.stock_curr_per, st.stock_exp_per,
+                   st.section_id, sec.section_name,
+                   sec.section_avg   AS industry_mean_per,
+                   sec.section_StDev AS industry_std_per
+            FROM stock st
+            LEFT JOIN section sec ON sec.section_id = st.section_id
+            WHERE st.stock_id = %s
+        """, (stock_id,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="종목을 찾을 수 없습니다.")
+
+        # 섹션 내 표본 개수만 계산 (선택)
+        cur.execute("""
+            SELECT COUNT(*) AS n_in_section
+            FROM stock
+            WHERE section_id = %s AND stock_curr_per IS NOT NULL
+        """, (row["section_id"],))
+        n = cur.fetchone()["n_in_section"]
+
+    return {
+        "stock_id": row["stock_id"],
+        "stock_name": row["stock_name"],
+        "section_id": row["section_id"],
+        "section_name": row["section_name"],
+        "current_per": row["stock_curr_per"],
+        "expected_per": row["stock_exp_per"],
+        "industry_mean_per": row["industry_mean_per"],
+        "industry_std_per": row["industry_std_per"],
+        "n_in_section": n,
+    }
 
 #===============DB 서버 ==================
 @app.get("/health/db", tags=["meta"])
