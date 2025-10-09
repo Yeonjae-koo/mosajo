@@ -18,3 +18,12 @@ npm install axios  # 의존성 설치 (처음 한 번만 실행하면 됨)
 npm run dev   # 개발 서버 실행
 npm run dev -- --host # 프론트엔드 ip로 접근
 frontend/.env #.env 파일 생성 후 VITE_API_BASE_URL 추가해야합니다.(노션 KEY에 올려놨어요.)
+
+
+#env 설정
+MYSQL_HOST= 노션 KEY 페이지 GCPIP 참고
+MYSQL_PORT=3306
+MYSQL_USER=mosajoUser
+MYSQL_PASSWORD= 노션 KEY 페이지 참고
+MYSQL_DB=mosajoDB
+MYSQL_TIMEZONE=Asia/Seoul
