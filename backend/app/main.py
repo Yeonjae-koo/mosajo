@@ -73,36 +73,58 @@ def theme_rankings(
     limit: int = Query(10, ge=1, le=50, description="최대 랭킹 개수"),
     conn = Depends(get_conn),
 ):
+    code_up = code.upper()
     with conn.cursor() as cur:
-        if code.upper() == "ALL":
-            cur.execute("""
-                SELECT 
-                    st.stock_id, st.stock_name, st.stock_code,
-                    st.stock_score
-                FROM stock st
-                WHERE st.stock_score IS NOT NULL
-                ORDER BY st.stock_score DESC, st.stock_name ASC
-                LIMIT %s
-            """, (limit,))
+        if code_up == "ALL":
+            sql = """
+            WITH latest_score AS (
+                SELECT sc.*,
+                       ROW_NUMBER() OVER (
+                         PARTITION BY sc.stock_id
+                         ORDER BY sc.scored_at DESC, sc.score_id DESC
+                       ) AS rn
+                FROM score sc
+            )
+            SELECT
+                st.stock_id, st.stock_name, st.stock_code,
+                ls.stock_score, ls.stock_curr_per, ls.stock_exp_per, ls.scored_at
+            FROM stock st
+            JOIN latest_score ls
+              ON ls.stock_id = st.stock_id AND ls.rn = 1
+            WHERE ls.stock_score IS NOT NULL
+            ORDER BY ls.stock_score DESC, st.stock_name ASC
+            LIMIT %s
+            """
+            cur.execute(sql, (limit,))
             rows = cur.fetchall()
             return {"theme": "ALL", "items": rows}
-
         # 특정 테마
-        cur.execute("""
-            SELECT 
-                st.stock_id, st.stock_name, st.stock_code,
-                st.stock_score,
-                t.theme_code, t.theme_name
-            FROM theme t
-            JOIN theme_stock ts ON ts.theme_id = t.theme_id
-            JOIN stock st       ON st.stock_id = ts.stock_id
-            WHERE t.theme_code = %s AND st.stock_score IS NOT NULL
-            ORDER BY st.stock_score DESC, st.stock_name ASC
-            LIMIT %s
-        """, (code.upper(), limit))
+        sql = """
+        WITH latest_score AS (
+            SELECT sc.*,
+                   ROW_NUMBER() OVER (
+                     PARTITION BY sc.stock_id
+                     ORDER BY sc.scored_at DESC, sc.score_id DESC
+                   ) AS rn
+            FROM score sc
+        )
+        SELECT
+            st.stock_id, st.stock_name, st.stock_code,
+            ls.stock_score, ls.stock_curr_per, ls.stock_exp_per, ls.scored_at,
+            t.theme_code, t.theme_name
+        FROM theme t
+        JOIN theme_stock ts ON ts.theme_id = t.theme_id
+        JOIN stock st       ON st.stock_id = ts.stock_id
+        JOIN latest_score ls
+          ON ls.stock_id = st.stock_id AND ls.rn = 1
+        WHERE t.theme_code = %s
+          AND ls.stock_score IS NOT NULL
+        ORDER BY ls.stock_score DESC, st.stock_name ASC
+        LIMIT %s
+        """
+        cur.execute(sql, (code_up, limit))
         rows = cur.fetchall()
-    return {"theme": code.upper(), "items": rows}
-
+    return {"theme": code_up, "items": rows}
 
 #) 검색 랭킹
 @app.get("/api/search")
@@ -141,96 +163,142 @@ def search(
 @app.get("/api/stocks/{stock_id}/detail")
 def stock_detail(stock_id: int, conn = Depends(get_conn)):
     with conn.cursor() as cur:
-        cur.execute("""
-            SELECT 
-                st.*,
-                sec.section_name
-            FROM stock st
-            LEFT JOIN section sec ON sec.section_id = st.section_id
-            WHERE st.stock_id = %s
-        """, (stock_id,))
+        sql = """
+        WITH latest_score AS (
+            SELECT sc.*,
+                   ROW_NUMBER() OVER (
+                     PARTITION BY sc.stock_id
+                     ORDER BY sc.scored_at DESC, sc.score_id DESC
+                   ) rn
+            FROM score sc
+        )
+        SELECT
+            st.stock_id, st.stock_corp_code, st.stock_name, st.stock_code,
+            st.section_id, sec.section_name,
+            ls.stock_score, ls.stock_curr_per, ls.stock_exp_per, ls.scored_at
+        FROM stock st
+        LEFT JOIN section sec ON sec.section_id = st.section_id
+        LEFT JOIN latest_score ls
+               ON ls.stock_id = st.stock_id AND ls.rn = 1
+        WHERE st.stock_id = %s
+        """
+        cur.execute(sql, (stock_id,))
         base = cur.fetchone()
         if not base:
             raise HTTPException(status_code=404, detail="종목을 찾을 수 없습니다!")
-
         cur.execute("""
             SELECT t.theme_id, t.theme_code, t.theme_name
             FROM theme_stock ts
             JOIN theme t ON t.theme_id = ts.theme_id
             WHERE ts.stock_id=%s
+            ORDER BY t.theme_name ASC
         """, (stock_id,))
         themes = cur.fetchall()
-
-    # base 안에 stock_score/stock_curr_per/stock_exp_per 등 포함됨
     return {"stock": base, "themes": themes}
 
 #) 업계(섹션) 내 랭킹 - 동점은 같은 순위
 @app.get("/api/stocks/{stock_id}/rank_in_section")
-def stock_rank_in_section(
-    stock_id: int,
-    conn = Depends(get_conn),
-):
+def stock_rank_in_section(stock_id: int, conn = Depends(get_conn)):
     with conn.cursor() as cur:
-        cur.execute("""
+        sql = """
+        WITH latest_score AS (
+            SELECT sc.*,
+                   ROW_NUMBER() OVER (
+                     PARTITION BY sc.stock_id
+                     ORDER BY sc.scored_at DESC, sc.score_id DESC
+                   ) rn
+            FROM score sc
+        )
+        SELECT * FROM (
             SELECT
                 s.stock_id,
                 s.stock_name,
                 s.section_id,
                 sec.section_name,
+                ls.stock_score,
                 DENSE_RANK() OVER (
                     PARTITION BY s.section_id
-                    ORDER BY s.stock_score DESC
+                    ORDER BY ls.stock_score DESC
                 ) AS rank_in_section,
-                COUNT(*)     OVER (PARTITION BY s.section_id) AS total_in_section
+                COUNT(*) OVER (PARTITION BY s.section_id) AS total_in_section
             FROM stock s
             LEFT JOIN section sec ON sec.section_id = s.section_id
-            WHERE s.stock_id = %s
-        """, (stock_id,))
+            LEFT JOIN latest_score ls
+                   ON ls.stock_id = s.stock_id AND ls.rn = 1
+            WHERE s.section_id IS NOT NULL AND ls.stock_score IS NOT NULL
+        ) ranked
+        WHERE ranked.stock_id = %s
+        """
+        cur.execute(sql, (stock_id,))
         row = cur.fetchone()
-
+        if not row:
+            raise HTTPException(status_code=404, detail="해당 종목의 섹션 랭킹 정보를 찾을 수 없습니다.")
     return {
         "stock_id": row["stock_id"],
         "stock_name": row["stock_name"],
         "section_id": row["section_id"],
         "section_name": row["section_name"],
-        "rank_in_section": row["rank_in_section"],   # 동점 동일 순위
-        "total_in_section": row["total_in_section"], # 섹션 내 종목 수
+        "rank_in_section": row["rank_in_section"],
+        "total_in_section": row["total_in_section"],
+        "stock_score": row["stock_score"],
     }
 
 #) 정규분포도
 @app.get("/api/stocks/{stock_id}/per_stats")
 def stock_per_stats(stock_id: int, conn = Depends(get_conn)):
     with conn.cursor() as cur:
-        # 종목 + 섹션 정보
-        cur.execute("""
-            SELECT st.stock_id, st.stock_name,
-                   st.stock_curr_per, st.stock_exp_per,
-                   st.section_id, sec.section_name,
-                   sec.section_avg   AS industry_mean_per,
-                   sec.section_StDev AS industry_std_per
-            FROM stock st
-            LEFT JOIN section sec ON sec.section_id = st.section_id
-            WHERE st.stock_id = %s
-        """, (stock_id,))
+        sql = """
+        WITH latest_score AS (
+            SELECT sc.*,
+                   ROW_NUMBER() OVER (
+                     PARTITION BY sc.stock_id
+                     ORDER BY sc.scored_at DESC, sc.score_id DESC
+                   ) rn
+            FROM score sc
+        )
+        SELECT
+            st.stock_id, st.stock_name,
+            ls.stock_curr_per AS current_per,
+            ls.stock_exp_per  AS expected_per,
+            st.section_id, sec.section_name,
+            sec.section_avg   AS industry_mean_per,
+            sec.section_StDev AS industry_std_per
+        FROM stock st
+        LEFT JOIN section sec ON sec.section_id = st.section_id
+        LEFT JOIN latest_score ls
+               ON ls.stock_id = st.stock_id AND ls.rn = 1
+        WHERE st.stock_id = %s
+        """
+        cur.execute(sql, (stock_id,))
         row = cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="종목을 찾을 수 없습니다.")
-
-        # 섹션 내 표본 개수만 계산 (선택)
-        cur.execute("""
-            SELECT COUNT(*) AS n_in_section
-            FROM stock
-            WHERE section_id = %s AND stock_curr_per IS NOT NULL
-        """, (row["section_id"],))
-        n = cur.fetchone()["n_in_section"]
-
+        if row["section_id"] is not None:
+            cur.execute("""
+                WITH latest_score AS (
+                    SELECT sc.*,
+                           ROW_NUMBER() OVER (
+                             PARTITION BY sc.stock_id
+                             ORDER BY sc.scored_at DESC, sc.score_id DESC
+                           ) rn
+                    FROM score sc
+                )
+                SELECT COUNT(*) AS n_in_section
+                FROM stock s
+                LEFT JOIN latest_score ls
+                       ON ls.stock_id = s.stock_id AND ls.rn = 1
+                WHERE s.section_id = %s AND ls.stock_curr_per IS NOT NULL
+            """, (row["section_id"],))
+            n = cur.fetchone()["n_in_section"]
+        else:
+            n = 0
     return {
         "stock_id": row["stock_id"],
         "stock_name": row["stock_name"],
         "section_id": row["section_id"],
         "section_name": row["section_name"],
-        "current_per": row["stock_curr_per"],
-        "expected_per": row["stock_exp_per"],
+        "current_per": row["current_per"],
+        "expected_per": row["expected_per"],
         "industry_mean_per": row["industry_mean_per"],
         "industry_std_per": row["industry_std_per"],
         "n_in_section": n,
