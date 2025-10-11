@@ -46,3 +46,8 @@ Thumbs.db
 # etc
 # -------------------------
 local/
+dart-search-company-info.md
+dart-search.md
+gemini-search.md
+project-rebuilded.md
+data/news/sentiments/before/sample-news_sentiment_analysis-SK하이닉스.csv
