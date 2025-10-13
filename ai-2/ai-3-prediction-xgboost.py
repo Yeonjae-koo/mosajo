@@ -30,30 +30,12 @@ print("\n[2/4] 예측용 데이터 로드 중...")
 sys.stdout.flush()
 
 try:
-    df_predict = pd.read_csv('./ai-2/financial_data-predict.csv')
+    df_predict = pd.read_csv('./ai-2/financial_data-2025_2Q.csv')
     print(f"✓ 예측 데이터 로드 완료: {df_predict.shape}")
     print(f"✓ 예측할 기업 수: {len(df_predict)}개")
-    print(f"✓ 기업 목록: {', '.join(df_predict['company_name'].tolist())}")
 except FileNotFoundError:
-    print("✗ 에러: ./ai-2/financial_data-predict.csv 파일을 찾을 수 없습니다.")
-    print("  샘플 데이터를 생성하여 사용합니다.")
-
-    sample_data = {
-        'company_name': ['삼성전자', 'SK하이닉스', 'LG전자'],
-        'year': [2025, 2025, 2025],
-        'quarter': ['Q3', 'Q3', 'Q3'],
-        'total_assets': [500000000000000, 250000000000000, 150000000000000],
-        'debt_ratio': [85.5, 72.3, 95.8],
-        'operating_income': [50000000000, 25000000000, 15000000000],
-        'roe': [12.5, 15.3, 8.7],
-        'revenue_growth': [5.2, 8.1, -2.3],
-        'total_sentiment_score': [8.5, 7.2, 6.8]
-    }
-
-    df_predict = pd.DataFrame(sample_data)
-    print(f"✓ 샘플 데이터 생성 완료")
-    print(f"✓ 예측할 기업 수: {len(df_predict)}개")
-    print(f"✓ 기업 목록: {', '.join(df_predict['company_name'].tolist())}")
+    print("✗ 에러: ./ai-2/financial_data-2025_2Q.csv 파일을 찾을 수 없습니다.")
+    sys.exit(1)
 
 print("\n[3/4] 데이터 전처리 및 예측 중...")
 sys.stdout.flush()
@@ -82,6 +64,7 @@ results = pd.DataFrame({
     'year': df_predict['year'],
     'quarter': df_predict['quarter'],
     'predicted_per': y_pred,
+    'actual_per': df_predict['per'] if 'per' in df_predict.columns else None,
     'total_assets': df_predict['total_assets'],
     'debt_ratio': df_predict['debt_ratio'],
     'operating_income': df_predict['operating_income'],
@@ -93,14 +76,18 @@ results = pd.DataFrame({
 print("\n=== 2025년 Q3 PER 예측 결과 (XGBoost) ===")
 print("(2025 Q2 데이터를 기반으로 2025 Q3 예측)")
 print("-"*80)
-print(f"{'기업명':<15} {'현재 분기':<12} {'예측 분기':<12} {'예측 PER':>10}")
+print(f"{'기업명':<20} {'데이터 분기':<15} {'예측 PER':>12} {'실제 PER':>12} {'차이':>10}")
 print("-"*80)
 for idx, row in results.iterrows():
-    print(f"{row['company_name']:<15} {row['year']} {row['quarter']:<8} 2025 Q3       {row['predicted_per']:>10.2f}")
+    actual_per = row.get('actual_per', 'N/A')
+    diff = row['predicted_per'] - actual_per if isinstance(actual_per, (int, float)) else 'N/A'
+    actual_str = f"{actual_per:.2f}" if isinstance(actual_per, (int, float)) else str(actual_per)
+    diff_str = f"{diff:+.2f}" if isinstance(diff, (int, float)) else str(diff)
+    print(f"{row['company_name']:<20} {row['year']} {row['quarter']:<10} {row['predicted_per']:>12.2f} {actual_str:>12} {diff_str:>10}")
 
-print("\n=== 상세 예측 정보 ===")
+print("\n=== 상세 예측 정보 (샘플 10개) ===")
 print("-"*80)
-for idx, row in results.iterrows():
+for idx, row in results.head(10).iterrows():
     print(f"\n[{row['company_name']}]")
     print(f"  2025 Q2 데이터:")
     print(f"    - 총자산: {row['total_assets']:,.0f}")
