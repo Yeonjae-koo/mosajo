@@ -1,0 +1,167 @@
+import pandas as pd
+import numpy as np
+import pickle
+import sys
+from sklearn.model_selection import cross_val_score
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, mean_absolute_percentage_error
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+plt.rcParams['font.family'] = 'AppleGothic'
+plt.rcParams['axes.unicode_minus'] = False
+
+print("="*80)
+print("XGBoost 모델 성능 평가 (AI-2)")
+print("="*80)
+
+print("\n[1/5] 모델 로드 중...")
+sys.stdout.flush()
+
+try:
+    with open('./ai-2/xgboost-per_prediction_model.pkl', 'rb') as f:
+        model = pickle.load(f)
+
+    with open('./ai-2/xgboost-feature_cols.pkl', 'rb') as f:
+        feature_cols = pickle.load(f)
+
+    print(f"✓ 모델 로드 완료")
+    print(f"✓ Feature 개수: {len(feature_cols)}개")
+    print(f"✓ Features: {feature_cols}")
+except FileNotFoundError as e:
+    print(f"✗ 에러: 모델 파일을 찾을 수 없습니다.")
+    print(f"  {e}")
+    print(f"  먼저 ai-2-train-xgboost.py를 실행하여 모델을 학습시켜주세요.")
+    sys.exit(1)
+
+print("\n[2/5] 데이터 로드 중...")
+sys.stdout.flush()
+
+try:
+    df = pd.read_csv('./data/financial_data-remove-2.csv')
+    print(f"✓ 데이터 로드 완료: {df.shape}")
+except FileNotFoundError:
+    print("✗ 에러: ./data/financial_data-remove-2.csv 파일을 찾을 수 없습니다.")
+    sys.exit(1)
+
+print("\n[3/5] 데이터 전처리 중...")
+sys.stdout.flush()
+
+required_cols = ['company_name', 'year', 'quarter'] + feature_cols + ['per']
+df = df[required_cols].copy()
+df = df.dropna()
+
+df['quarter_num'] = df['quarter'].str.replace('Q', '').astype(int)
+df = df.sort_values(['company_name', 'year', 'quarter_num']).reset_index(drop=True)
+
+X = df[feature_cols].values
+y = df['per'].values
+
+print(f"✓ 전체 샘플 수: {len(X)}개")
+
+print("\n[4/5] 모델 평가 중...")
+sys.stdout.flush()
+
+y_pred = model.predict(X)
+
+mae = mean_absolute_error(y, y_pred)
+rmse = np.sqrt(mean_squared_error(y, y_pred))
+r2 = r2_score(y, y_pred)
+mape = mean_absolute_percentage_error(y, y_pred) * 100
+
+print("\n=== 전체 데이터 성능 ===")
+print(f"MAE (Mean Absolute Error):     {mae:.4f}")
+print(f"RMSE (Root Mean Squared Error): {rmse:.4f}")
+print(f"R² Score:                       {r2:.4f}")
+print(f"MAPE (Mean Absolute % Error):   {mape:.2f}%")
+
+print("\n=== 5-Fold Cross Validation ===")
+import xgboost as xgb
+
+cv_model = xgb.XGBRegressor(
+    n_estimators=model.n_estimators,
+    learning_rate=model.learning_rate,
+    max_depth=model.max_depth,
+    min_child_weight=model.min_child_weight,
+    subsample=model.subsample,
+    colsample_bytree=model.colsample_bytree,
+    gamma=model.gamma,
+    reg_alpha=model.reg_alpha,
+    reg_lambda=model.reg_lambda,
+    random_state=42,
+    n_jobs=-1
+)
+
+cv_mae_scores = -cross_val_score(cv_model, X, y, cv=5, scoring='neg_mean_absolute_error')
+cv_rmse_scores = np.sqrt(-cross_val_score(cv_model, X, y, cv=5, scoring='neg_mean_squared_error'))
+cv_r2_scores = cross_val_score(cv_model, X, y, cv=5, scoring='r2')
+
+print(f"CV MAE:  {cv_mae_scores.mean():.4f} (+/- {cv_mae_scores.std():.4f})")
+print(f"CV RMSE: {cv_rmse_scores.mean():.4f} (+/- {cv_rmse_scores.std():.4f})")
+print(f"CV R²:   {cv_r2_scores.mean():.4f} (+/- {cv_r2_scores.std():.4f})")
+
+print("\n=== Feature Importance ===")
+feature_importance = pd.DataFrame({
+    'feature': feature_cols,
+    'importance': model.feature_importances_
+}).sort_values('importance', ascending=False)
+
+print(feature_importance.to_string(index=False))
+
+print("\n[5/5] 시각화 생성 중...")
+sys.stdout.flush()
+
+fig, axes = plt.subplots(2, 2, figsize=(15, 12))
+
+axes[0, 0].scatter(y, y_pred, alpha=0.5)
+axes[0, 0].plot([y.min(), y.max()], [y.min(), y.max()], 'r--', lw=2)
+axes[0, 0].set_xlabel('실제 PER')
+axes[0, 0].set_ylabel('예측 PER')
+axes[0, 0].set_title(f'실제 vs 예측 PER (R²={r2:.4f})')
+axes[0, 0].grid(True, alpha=0.3)
+
+residuals = y - y_pred
+axes[0, 1].scatter(y_pred, residuals, alpha=0.5)
+axes[0, 1].axhline(y=0, color='r', linestyle='--', lw=2)
+axes[0, 1].set_xlabel('예측 PER')
+axes[0, 1].set_ylabel('잔차 (실제 - 예측)')
+axes[0, 1].set_title('잔차 플롯')
+axes[0, 1].grid(True, alpha=0.3)
+
+axes[1, 0].barh(range(len(feature_importance)), feature_importance['importance'])
+axes[1, 0].set_yticks(range(len(feature_importance)))
+axes[1, 0].set_yticklabels(feature_importance['feature'])
+axes[1, 0].set_xlabel('Importance')
+axes[1, 0].set_title('Feature Importance')
+axes[1, 0].invert_yaxis()
+
+axes[1, 1].hist(residuals, bins=50, edgecolor='black', alpha=0.7)
+axes[1, 1].axvline(x=0, color='r', linestyle='--', lw=2)
+axes[1, 1].set_xlabel('잔차')
+axes[1, 1].set_ylabel('빈도')
+axes[1, 1].set_title(f'잔차 분포 (MAE={mae:.4f})')
+axes[1, 1].grid(True, alpha=0.3)
+
+plt.tight_layout()
+output_file = './ai-2/evaluation_result-xgboost.png'
+plt.savefig(output_file, dpi=150, bbox_inches='tight')
+print(f"✓ 시각화 저장 완료: {output_file}")
+
+evaluation_summary = pd.DataFrame({
+    'Metric': ['MAE', 'RMSE', 'R²', 'MAPE (%)', 'CV MAE', 'CV RMSE', 'CV R²'],
+    'Value': [
+        mae, rmse, r2, mape,
+        cv_mae_scores.mean(), cv_rmse_scores.mean(), cv_r2_scores.mean()
+    ],
+    'Std': [
+        np.nan, np.nan, np.nan, np.nan,
+        cv_mae_scores.std(), cv_rmse_scores.std(), cv_r2_scores.std()
+    ]
+})
+
+csv_output = './ai-2/evaluation_summary-xgboost.csv'
+evaluation_summary.to_csv(csv_output, index=False, encoding='utf-8-sig')
+print(f"✓ 평가 요약 저장 완료: {csv_output}")
+
+print("\n" + "="*80)
+print("XGBoost 모델 평가 완료!")
+print("="*80)

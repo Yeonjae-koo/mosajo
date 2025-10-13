@@ -57,13 +57,13 @@ export default function P2Search({ onCancel, onSelect }) {
     localStorage.setItem(RECENT_KEY, JSON.stringify([]))
   }
 
-  // 🔎 디바운스 검색 (하드코딩 폴백 제거, API만 사용)
+  // 🔎 디바운스 검색 (엔드포인트: GET /api/search?q=&limit=&offset=)
   useEffect(() => {
     let cancelled = false
     setError('')
 
-    // 입력이 비면 초기화
-    if (!q) {
+    const trimmed = q.trim()
+    if (!trimmed) {
       setResults([])
       setIdx(-1)
       setLoading(false)
@@ -73,12 +73,13 @@ export default function P2Search({ onCancel, onSelect }) {
     setLoading(true)
     const t = setTimeout(async () => {
       try {
-        const res = await api.search(q, 10, 0) // GET /api/search?q=...&limit=10&offset=0
+        const res = await api.search(trimmed, 10, 0)
         const raw = res?.items ?? []
+        // 백엔드 키(stock_id, stock_name, stock_code)에 맞춘 정규화
         const normalized = raw.map((it) => ({
-          stock_id: it.stock_id ?? it.id,
-          name: it.stock_name ?? it.name ?? '',
-          code: String(it.stock_code ?? it.code ?? '').padStart(6, '0'),
+          stock_id: it.stock_id,
+          name: it.stock_name ?? '',
+          code: it.stock_code != null ? String(it.stock_code).padStart(6, '0') : '',
         }))
         if (!cancelled) {
           setResults(normalized)

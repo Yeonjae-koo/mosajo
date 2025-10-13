@@ -17,9 +17,15 @@ backend/
  │   │   └──ingest/
  │   │       └──dart.py    #외부 데이터 수집/적재(ETL) 로직
  │   │   └──news/
+ │   │       └──sentimens
+ │   │          └──after    # 기업별 sentiments 수집 및 가중치 반영 문서
  │   │       └──sentiment_analysis.py    #뉴스 감성분석 로직 감성분석 모델 model="snunlp/KR-FinBert-SC"
+ │   │       └──sentiments_sum.csv    #기업별 분기별 sentiments 가중치 반영 총합
  ├── __init__.py
  ├── main.py    #FastAPI 앱 엔트리 포인트.앱 생성, CORS 설정, 헬스체크(/health) 
  │              #라우터include, 단일 파일 엔드포인트 구현
  └── tests 
      └── __init__.py   #테스트 코드 루트. 현재는 초기화 상태
+
+2025.09.29. 
+- sentiments 코드 일부 수정하였습니다.
