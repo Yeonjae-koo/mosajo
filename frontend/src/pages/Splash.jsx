@@ -50,7 +50,7 @@ export default function Splash({ onFinish = () => {} }) {
       <div className="text-center">
         <img src={logo} alt="logo" className="w-16 h-16 mx-auto mb-4 shadow-sm" />
         <h1 className="text-2xl font-bold tracking-tight">MOSAJO</h1>
-        <p className="text-sm text-gray-500 mt-1">주식 분석 서비스</p>
+        <p className="text-sm text-gray-500 mt-1">종목 PER 예측 서비스</p>
         <div className="mt-6 flex items-center justify-center gap-2 text-gray-600">
           <span className="spinner" aria-label="로딩 중" />
           <span className="text-sm">데이터 로딩 중…</span>

@@ -203,7 +203,7 @@ export default function P3Detail({ stockId, onBack }) {
               </div>
             </section>
 
-            {/* PER 설명 토글 (기존 그대로) */}
+            {/* PER 설명 토글 */}
             <section className="px-4 pt-3 pb-6">
               <div className="rounded-2xl border border-gray-200 bg-white shadow-sm divide-y divide-gray-100">
                 <details className="group">
@@ -227,7 +227,7 @@ export default function P3Detail({ stockId, onBack }) {
                     <span className="text-blue-600 transition-transform group-open:rotate-180">▾</span>
                   </summary>
                   <div className="px-6 pb-3 text-[12px] leading-snug text-blue-600/90">
-                    모델이 어떻게 나왔는지 설명. 재무지표·주요 칼럼·뉴스 등을 종합해 앞으로의 PER을 예측합니다.
+                    재무지표의 주요 칼럼&뉴스 온도를 종합해 앞으로의 PER을 예측합니다.
                   </div>
                 </details>
               </div>
