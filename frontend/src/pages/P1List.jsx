@@ -157,7 +157,7 @@ export default function P1List({ onOpenSearch, onSelectStock }) {
             <h2 className="text-sm font-semibold">{title}</h2>
           </div>
 
-          {/* 가로 스크롤 탭 (페이드 제거됨) */}
+          {/* 가로 스크롤 탭 */}
           <div
             ref={tabRef}
             className="tabs-scroll no-scrollbar px-2 py-2 gap-2"
