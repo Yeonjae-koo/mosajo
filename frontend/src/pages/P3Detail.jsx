@@ -7,13 +7,13 @@ import { api } from '../api/mosajo'
 // 조건부 설명 문구
 function getMeanVsCurrent(mean, current) {
   return mean > current
-    ? "🟢 이익 대비 주가가 저렴해요. 시장에서 덜 주목받고 있어요."
+    ? "🔵 이익 대비 주가가 저렴해요. 시장에서 덜 주목받고 있어요."
     : "🔴 이익 대비 주가가 높아요. 다소 고평가된 상태일 수 있어요.";
 }
 function getCurrentVsExpected(current, expected) {
   return expected > current
     ? "🔴 앞으로 이익이 늘어 성장할 수 있어요."
-    : "🟢 향후 이익이 줄어들 가능성이 있어요.";
+    : "🔵 향후 이익이 줄어들 가능성이 있어요.";
 }
 function getMessage(score) {
   if ((score ?? 0) < 50) {
@@ -131,21 +131,32 @@ export default function P3Detail({ stockId, onBack }) {
           <>
             {/* 종목 타이틀 */}
             <section className="px-4 pt-3 pb-2 bg-white border-b border-gray-100">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-xl font-semibold leading-tight">{detail.name}</div>
-                  <div className="text-sm text-gray-500 leading-tight">{detail.code}</div>
+              <div className="flex flex-wrap items-start gap-2">
+                {/* 종목명: 줄바꿈 허용 */}
+                <div className="flex-1 min-w-[40%] whitespace-normal break-words">
+                  <div className="text-xl font-semibold leading-snug">
+                    {detail.name}
+                  </div>
+                  <div className="text-sm text-gray-500 leading-tight">
+                    {detail.code}
+                  </div>
                 </div>
-                <div className="shrink-0">
-                  {chipLabel.secName ? (
-                    <span className="inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-xs text-gray-600">
+
+                {/* 업계순위: 한 줄 유지, 좁아지면 아래 줄로 떨어지고 그 줄의 오른쪽에 정렬 */}
+                {chipLabel.secName && (
+                  <div className="shrink-0 whitespace-nowrap text-xs text-gray-600 ml-auto text-right">
+                    <span className="inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5">
                       #{chipLabel.secName}
-                      {chipLabel.rankTxt ? <span className="ml-1 font-semibold">{chipLabel.rankTxt}</span> : null}
+                      {chipLabel.rankTxt && <span className="ml-1 font-semibold">{chipLabel.rankTxt}</span>}
                     </span>
-                  ) : null}
-                </div>
+                  </div>
+                )}
               </div>
             </section>
+
+
+
+
 
             {/* “...의 위치는?” 섹션 */}
             <section className="px-4 pt-4 pb-3 bg-white border-b border-gray-100">
@@ -209,11 +220,11 @@ export default function P3Detail({ stockId, onBack }) {
                 <details className="group">
                   <summary className="flex items-center justify-between cursor-pointer py-3 px-2 select-none">
                     <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-bold text-blue-700">💙 PER(주가수익비율)이란?</span>
+                      <span className="text-[13px] font-bold text-green-700">💚 PER(주가수익비율)이란?</span>
                     </div>
-                    <span className="text-blue-600 transition-transform group-open:rotate-180">▾</span>
+                    <span className="text-green-600 transition-transform group-open:rotate-180">▾</span>
                   </summary>
-                  <div className="px-6 pb-3 text-[12px] leading-snug text-blue-600/90">
+                  <div className="px-6 pb-3 text-[12px] leading-snug text-gray-600/90">
                     PER은 "Price-to-Earnings Ratio"의 줄임말로,<br />
                     현재 주가가 그 회사가 벌어들이는 이익에 비해 얼마나 높은지를 알려주는 지표입니다.
                   </div>
@@ -222,11 +233,11 @@ export default function P3Detail({ stockId, onBack }) {
                 <details className="group">
                   <summary className="flex items-center justify-between cursor-pointer py-3 px-2 select-none">
                     <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-bold text-blue-700">💙 PER 예측이란?</span>
+                      <span className="text-[13px] font-bold text-green-700">💚 PER 예측이란?</span>
                     </div>
-                    <span className="text-blue-600 transition-transform group-open:rotate-180">▾</span>
+                    <span className="text-green-600 transition-transform group-open:rotate-180">▾</span>
                   </summary>
-                  <div className="px-6 pb-3 text-[12px] leading-snug text-blue-600/90">
+                  <div className="px-6 pb-3 text-[12px] leading-snug text-gray-600/90">
                     재무지표의 주요 칼럼&뉴스 온도를 종합해 앞으로의 PER을 예측합니다.
                   </div>
                 </details>
