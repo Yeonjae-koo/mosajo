@@ -71,17 +71,30 @@ def _norm_stock_code_both(v) -> Tuple[Optional[str], Optional[str]]:
 # 점수 계산
 # ---------------------------
 def _calc_score(expected_per, mean, std):
-    """PER가 업계 평균보다 낮을수록 점수↑: 50 + 10*z (0~100 clip)"""
+    """예측 PER가 업계 평균보다 높을수록 점수↑ (0~100 선형 스케일)
+       ≤ -4σ → 0점, 평균 → 50점, ≥ +4σ → 100점
+    """
     if expected_per is None or mean is None or std is None:
         return None
     try:
         std = float(std)
-        if std == 0.0:
+        if std <= 0.0 or not np.isfinite(std):
             return None
-        z = (float(mean) - float(expected_per)) / std
-        return max(0.0, min(100.0, 50.0 + 10.0 * z))
+
+        mean = float(mean)
+        expected = float(expected_per)
+
+        # z-score 계산 (예측 PER 높을수록 점수↑)
+        z = (expected - mean) / std
+
+        # 선형 점수 매핑: -4σ→0, 0σ→50, +4σ→100
+        score = 12.5 * (z + 4.0)  # 8σ 구간(−4~+4)을 0~100으로 매핑
+        score = max(0.0, min(100.0, score))  # 0~100으로 제한
+
+        return round(score, 2)
     except Exception:
         return None
+
 
 # ---------------------------
 # 사전 로드(매칭/통계 전부 메모리로)
