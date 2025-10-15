@@ -30,7 +30,7 @@ print("\n[2/4] 예측용 데이터 로드 중...")
 sys.stdout.flush()
 
 try:
-    df_predict = pd.read_csv('./ai-2/financial_data-2025_2Q.csv')
+    df_predict = pd.read_csv('./ai-2/financial_data_2025_2Q.csv')
     print(f"✓ 예측 데이터 로드 완료: {df_predict.shape}")
     print(f"✓ 예측할 기업 수: {len(df_predict)}개")
 except FileNotFoundError:
