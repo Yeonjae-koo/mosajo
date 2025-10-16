@@ -1,14 +1,25 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Splash from './pages/Splash.jsx'
 import P1List from './pages/P1List.jsx'
 import P2Search from './pages/P2Search.jsx'
 import P3Detail from './pages/P3Detail.jsx'
+import { getDbHealth } from './lib/api'
 
 export default function App() {
   const [route, setRoute] = useState('splash')
   const [stockId, setStockId] = useState(null) // ✅ 항상 숫자 ID만 저장
 
+  useEffect(() => {
+    getDbHealth()
+      .then(d => console.log('[health]', d))
+      .catch(e => console.error('[health error]', e))
+  }, [])
+
+  
   const goto = (r) => () => setRoute(r)
+
+
+
 
   // ✅ 공통: 어떤 값이 오든 숫자 ID로 강제 변환
   const setAndGoDetail = (idOrObj) => {
