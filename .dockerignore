@@ -1,0 +1,20 @@
+.venv
+__pycache__/   
+*.pyc
+.git
+.gitignore
+node_modules
+frontend
+frontend/.next
+frontend/node_modules
+frontend/dist
+
+# OS/IDE 잡파일
+.DS_Store
+.vscode
+.idea
+
+# 로컬 데이터/로그 (있다면)
+*.log
+data/
+

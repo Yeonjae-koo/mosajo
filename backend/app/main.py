@@ -16,7 +16,10 @@ origins = [ # Origins list에 허용할 도메인 추가(프론트엔드 주소)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins + ["http://192.168.219.165:5173"],#유빈이것 /["http://192.168.219.183:5173"]내것,
+    allow_origins=origins + ["http://192.168.219.165:5173",  
+        "https://mosajoapp.vercel.app",
+        "https://*.vercel.app",],
+    #유빈이것 /["http://192.168.219.183:5173"]내것,
     allow_credentials=True,
     allow_methods=["*"], #모든 HTTP 메서드 허용
     allow_headers=["*"], #모든 HTTP 헤더 허용
