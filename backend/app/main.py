@@ -1,3 +1,4 @@
+import re
 from fastapi import FastAPI, Query, Depends, Path, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
@@ -12,13 +13,13 @@ app = FastAPI(
 origins = [ # Origins list에 허용할 도메인 추가(프론트엔드 주소)
     "http://127.0.0.1:5173", "http://localhost:5173",
     "http://127.0.0.1:3000",  "http://localhost:3000",
-    "http://127.0.0.1:8080", "http://localhost:8080",]
+    "https://mosajoapp.vercel.app",
+    ]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins + ["http://192.168.219.165:5173",  
-        "https://mosajoapp.vercel.app",
-        "https://*.vercel.app",],
+    allow_origins=origins,
+    allow_origin_regex=re.compile(r"https://.*\.vercel\.app$"),
     #유빈이것 /["http://192.168.219.183:5173"]내것,
     allow_credentials=True,
     allow_methods=["*"], #모든 HTTP 메서드 허용
