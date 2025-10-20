@@ -219,7 +219,7 @@ export default function P1List({ onOpenSearch, onSelectStock }) {
                       <div className="flex items-center justify-end gap-1.5 leading-none">
                         <span
                           className={`text-xl font-extrabold tabular-nums ${
-                            item.score >= 50 ? 'text-green-600'
+                            item.score < 50 ? 'text-blue-600'
                             : 'text-red-600'
                           }`}
                         >
